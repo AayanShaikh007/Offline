@@ -79,7 +79,15 @@ public class MusicUiTest {
                 new OfflineStore.RemoteSong("abcdefghijk","Passage","Roary",203,"abcdefghijk"),
                 new OfflineStore.RemoteSong("12345678901","Towards Home","Shawn Williams",232,"12345678901"))));
             View root=activity.getWindow().getDecorView();description(root,"Discover").performClick();
-            screenshot(root,"discover");description(root,"Library").performClick();screenshot(root,"library-empty");
+            screenshot(root,"discover");
+            for (String label : List.of("Discover","Library","Activity","Settings")) {
+                android.view.ViewGroup tab = (android.view.ViewGroup) description(root, label);
+                View icon = tab.getChildAt(0), caption = tab.getChildAt(1);
+                assertTrue(tab.getWidth() > 0);
+                assertEquals(icon.getLeft()+icon.getRight(),caption.getLeft()+caption.getRight(),1);
+                assertTrue(caption.getTop() >= icon.getBottom());
+            }
+            description(root,"Library").performClick();screenshot(root,"library-empty");
             store.ensureAudioDir();
             for (OfflineStore.Song song : store.songs(link.key())) {
                 String filename = song.video() + ".m4a";
@@ -92,7 +100,17 @@ public class MusicUiTest {
             query.setText("not in collection");assertTrue(text(root,"No songs found"));
             query.setText("");assertTrue(text(root,"Passage"));
             description(root,"Activity").performClick();assertTrue(text(root,"Activity"));
-            org.robolectric.util.ReflectionHelpers.setField(service.get(), "queue", store.library());
+            var order = store.songs(link.key());
+            org.robolectric.util.ReflectionHelpers.setField(service.get(), "original", order);
+            org.robolectric.util.ReflectionHelpers.setField(service.get(), "queue", order);
+            assertEquals(List.of(order.get(1)), service.get().upNext());
+            service.get().toggleShuffle();
+            assertTrue(service.get().shuffled());
+            assertEquals(order.get(0).file(), service.get().now().file());
+            service.get().toggleShuffle();
+            service.get().toggleRepeat();
+            assertEquals(List.of(order.get(1), order.get(0)), service.get().upNext());
+            service.get().toggleRepeat();
             GlassPlayer player=new GlassPlayer(activity,()->service.get(),true,()->{});
             player.render(new PlaybackService.Now("Passage","Roary","audio.m4a",65000,203000,false,true,""));
             activity.setContentView(player);assertTrue(text(player,"Towards Home"));screenshot(player,"now-playing");
