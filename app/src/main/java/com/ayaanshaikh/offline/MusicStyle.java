@@ -31,9 +31,19 @@ final class MusicStyle {
         view.animate().cancel(); view.setAlpha(0); view.setTranslationY(dp(view.getContext(), 14));
         view.animate().alpha(1).translationY(0).setDuration(280).setInterpolator(new DecelerateInterpolator()).start();
     }
-    static void press(View v, boolean down) {
-        if (!ValueAnimator.areAnimatorsEnabled()) return;
-        v.animate().scaleX(down ? .96f : 1).scaleY(down ? .96f : 1).setDuration(down ? 90 : 180).start();
+    static void pressFeedback(View view) {
+        android.animation.StateListAnimator states = new android.animation.StateListAnimator();
+        android.animation.ObjectAnimator down = android.animation.ObjectAnimator.ofPropertyValuesHolder(view,
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, .96f),
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, .96f));
+        down.setDuration(90);
+        android.animation.ObjectAnimator up = android.animation.ObjectAnimator.ofPropertyValuesHolder(view,
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f),
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f));
+        up.setDuration(180);
+        states.addState(new int[]{android.R.attr.state_pressed}, down);
+        states.addState(new int[]{}, up);
+        view.setStateListAnimator(states);
     }
     static Drawable atmosphere() {
         return new Drawable() {

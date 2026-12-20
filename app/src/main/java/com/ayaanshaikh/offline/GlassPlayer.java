@@ -51,7 +51,9 @@ final class GlassPlayer extends LinearLayout {
             artwork.setOnTouchListener((view, event) -> {
                 if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) view.getParent().requestDisallowInterceptTouchEvent(true);
                 if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP || event.getActionMasked() == android.view.MotionEvent.ACTION_CANCEL) view.getParent().requestDisallowInterceptTouchEvent(false);
-                return gestures.onTouchEvent(event);
+                boolean handled = gestures.onTouchEvent(event);
+                if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) view.performClick();
+                return handled;
             });
         }
         seek=new SeekBar(context);seek.setProgressTintList(ColorStateList.valueOf(MusicStyle.ACCENT));
@@ -117,9 +119,9 @@ final class GlassPlayer extends LinearLayout {
     private ImageButton control(String icon,String description,boolean primary,Runnable action){
         ImageButton b=new ImageButton(getContext());b.setImageDrawable(new MusicIcon(icon,primary&&expanded?0xFF10101A:MusicStyle.TEXT));b.setContentDescription(description);
         b.setBackground(MusicStyle.ripple(getContext(),primary&&expanded?MusicStyle.TEXT:0,40));int pad=dp(primary&&expanded?20:13);b.setPadding(pad,pad,pad,pad);
-        b.setOnClickListener(v->action.run());return b;
+        MusicStyle.pressFeedback(b);b.setOnClickListener(v->action.run());return b;
     }
-    private void withPlayback(Consumer<PlaybackService> action){PlaybackService s=playback.get();if(s!=null)action.accept(s);}
+    private void withPlayback(Consumer<PlaybackService> action){PlaybackService s=playback.get();if(s!=null){action.accept(s);render(s.now());}}
     static GradientDrawable surface(Context c){return MusicStyle.glass(c,true);}
     private TextView text(int size,int color,boolean bold){TextView t=new TextView(getContext());t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",Typeface.NORMAL));return t;}
     private LinearLayout row(){LinearLayout r=new LinearLayout(getContext());r.setGravity(Gravity.CENTER_VERTICAL);return r;}

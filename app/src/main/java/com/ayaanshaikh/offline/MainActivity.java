@@ -24,7 +24,6 @@ import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.FrameLayout;
-import android.view.MotionEvent;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -236,6 +235,8 @@ public final class MainActivity extends Activity {
     }
 
     private void selectPage(Page target, OfflineStore.Playlist playlist) {
+        View focus = getCurrentFocus();
+        if (focus instanceof EditText) getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(focus.getWindowToken(), 0);
         page = target;
         selected = playlist;
         trackPage = 0;
@@ -432,36 +433,70 @@ public final class MainActivity extends Activity {
 
     private void vault() {
         var all = store.library();
-        var library = all.stream().filter(song -> libraryQuery.isEmpty() || (song.title() + " " + song.artist()).toLowerCase(Locale.ROOT).contains(libraryQuery.toLowerCase(Locale.ROOT))).toList();
         heading("YOUR COLLECTION", "Library", all.size() + " songs · available offline");
         LinearLayout search = row();
-        search.setPadding(dp(12), dp(2), dp(12), dp(2));search.setBackground(MusicStyle.glass(this, false));
-        search.addView(iconButton("search", "Search library", this::searchLibrary));
-        TextView prompt = label(libraryQuery.isEmpty() ? "Search songs or artists" : libraryQuery, 14, MUTED, false);
-        search.addView(prompt, weighted());click(search, this::searchLibrary);body.addView(search, cardLayout());
-        if (!libraryQuery.isEmpty()) body.addView(button("Clear search", false, () -> { libraryQuery = ""; updateBody(true); }), cardLayout());
-        if (!library.isEmpty()) body.addView(button("Play collection", true, () -> playSong(library.get(0))), cardLayout());
-        section(libraryQuery.isEmpty() ? "All songs" : "Search results", Integer.toString(library.size()));
-        if (all.isEmpty()) empty("A little quiet in here", "Add a playlist on Discover. Your downloaded music will live here, ready for wherever you go.");
-        else if (library.isEmpty()) empty("No songs found", "Try another song title or artist.");
-        tracks(library);
-    }
-
-    private void searchLibrary() {
-        input("Search library", "Song or artist", libraryQuery, InputType.TYPE_CLASS_TEXT, value -> {
-            libraryQuery = value;
-            trackPage = 0;
-            updateBody(true);
+        search.setPadding(dp(12), dp(2), dp(12), dp(2));
+        search.setBackground(MusicStyle.glass(this, false));
+        android.widget.ImageView searchIcon = new android.widget.ImageView(this);
+        searchIcon.setImageDrawable(new MusicIcon("search", MUTED));
+        searchIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        search.addView(searchIcon, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setTextSize(14);
+        field.setTextColor(INK);
+        field.setHintTextColor(MUTED);
+        field.setBackgroundColor(Color.TRANSPARENT);
+        field.setPadding(dp(12), dp(14), dp(8), dp(14));
+        field.setHint("Search songs or artists");
+        field.setContentDescription("Search library");
+        field.setInputType(InputType.TYPE_CLASS_TEXT);
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        field.setText(libraryQuery);
+        search.addView(field, weighted());
+        body.addView(search, cardLayout());
+        if (!all.isEmpty()) body.addView(button("Play collection", true, () -> playSong(all.get(0))), cardLayout());
+        LinearLayout results = column();
+        body.addView(results);
+        renderLibraryResults(results, all);
+        field.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
+                libraryQuery = text.toString();
+                trackPage = 0;
+                renderLibraryResults(results, all);
+            }
+            @Override public void afterTextChanged(android.text.Editable text) { }
         });
+        field.setOnEditorActionListener((view, action, event) -> {
+            if (action != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) return false;
+            getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(field.getWindowToken(), 0);
+            field.clearFocus();
+            return true;
+        });
+        body.setFocusableInTouchMode(true);
+        body.requestFocus();
     }
 
-    private void tracks(List<OfflineStore.Song> songs) {
+    private void renderLibraryResults(LinearLayout results, List<OfflineStore.Song> all) {
+        var songs = all.stream().filter(song -> libraryQuery.isBlank() ||
+                (song.title() + " " + song.artist()).toLowerCase(Locale.ROOT).contains(libraryQuery.trim().toLowerCase(Locale.ROOT))).toList();
+        results.removeAllViews();
+        section(libraryQuery.isBlank() ? "All songs" : "Search results", Integer.toString(songs.size()), results);
+        if (all.isEmpty()) empty("A little quiet in here", "Add a playlist on Discover. Your downloaded music will live here, ready for wherever you go.", results);
+        else if (songs.isEmpty()) empty("No songs found", "Try another song title or artist.", results);
+        tracks(songs, results);
+    }
+
+    private void tracks(List<OfflineStore.Song> songs) { tracks(songs, body); }
+
+    private void tracks(List<OfflineStore.Song> songs, LinearLayout parent) {
         if (songs.isEmpty()) return;
         int pages = (songs.size() + TRACK_PAGE_SIZE - 1) / TRACK_PAGE_SIZE;
         trackPage = Math.min(trackPage, pages - 1);
         int start = trackPage * TRACK_PAGE_SIZE;
         int end = Math.min(start + TRACK_PAGE_SIZE, songs.size());
-        for (int i = start; i < end; i++) trackRow(songs.get(i), i + 1);
+        for (int i = start; i < end; i++) trackRow(songs.get(i), parent);
         if (pages == 1) return;
         var controls = row();
         var earlier = button("‹ previous", false, () -> changeTrackPage(-1));
@@ -474,7 +509,7 @@ public final class MainActivity extends Activity {
         later.setEnabled(trackPage + 1 < pages);
         if (!later.isEnabled()) later.setAlpha(.4f);
         controls.addView(later, weighted());
-        body.addView(controls);
+        parent.addView(controls);
     }
 
     private void changeTrackPage(int direction) {
@@ -483,7 +518,7 @@ public final class MainActivity extends Activity {
         scroll.scrollTo(0, 0);
     }
 
-    private void trackRow(OfflineStore.Song song, int number) {
+    private void trackRow(OfflineStore.Song song, LinearLayout parent) {
         LinearLayout tile = row();
         tile.setPadding(0, dp(8), 0, dp(8));
         RecordArt cover = new RecordArt(this, false);
@@ -512,8 +547,8 @@ public final class MainActivity extends Activity {
             status.setPadding(dp(8), 0, 0, 0);
             tile.addView(status);
         }
-        body.addView(tile);
-        body.addView(rule());
+        parent.addView(tile);
+        parent.addView(rule());
     }
 
     private void log() {
@@ -565,12 +600,14 @@ public final class MainActivity extends Activity {
         return button;
     }
 
-    private void section(String title, String detail) {
+    private void section(String title, String detail) { section(title, detail, body); }
+
+    private void section(String title, String detail, LinearLayout parent) {
         LinearLayout row = row();
         row.setPadding(0, dp(14), 0, dp(16));
         row.addView(label(title, 20, INK, true), weighted());
         row.addView(label(detail, 11, MUTED, false));
-        body.addView(row);
+        parent.addView(row);
     }
 
     private void heading(String eyebrow, String title, String detail) {
@@ -588,7 +625,9 @@ public final class MainActivity extends Activity {
         body.addView(summary);
     }
 
-    private void empty(String title, String detail) {
+    private void empty(String title, String detail) { empty(title, detail, body); }
+
+    private void empty(String title, String detail, LinearLayout parent) {
         LinearLayout panel = card();
         RecordArt art = new RecordArt(this, false);
         art.setTrack(title);
@@ -597,7 +636,7 @@ public final class MainActivity extends Activity {
         panel.addView(art, artParams);
         panel.addView(label(title, 19, INK, true));
         panel.addView(label(detail, 13, MUTED, false));
-        body.addView(panel, cardLayout());
+        parent.addView(panel, cardLayout());
     }
 
     private void showNowPlaying() {
@@ -630,7 +669,7 @@ public final class MainActivity extends Activity {
         attributes.y = 0;
         window.setAttributes(attributes);
         window.setLayout(-1, -1);
-        if (android.os.Build.VERSION.SDK_INT >= 31) window.setBackgroundBlurRadius(dp(24));
+
         dialog.show();
         window.setLayout(-1, -1);
         content.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -810,11 +849,7 @@ public final class MainActivity extends Activity {
     private void click(View view, Runnable action) {
         view.setFocusable(true);
         view.setOnClickListener(v -> action.run());
-        view.setOnTouchListener((v, event) -> {
-            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) MusicStyle.press(v, true);
-            else if (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL) MusicStyle.press(v, false);
-            return false;
-        });
+        MusicStyle.pressFeedback(view);
         view.setForeground(MusicStyle.ripple(this, 0, 24));
     }
 }

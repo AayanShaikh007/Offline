@@ -20,6 +20,8 @@ final class RecordArt extends View {
     private final Shader[] orbShaders = new Shader[10];
     private final float[] orbX = new float[10], orbY = new float[10];
     private final Path coverClip = new Path();
+    RecordArt(Context c) { this(c, false); }
+    @Override public boolean performClick() { super.performClick(); return true; }
     RecordArt(Context c, boolean record) { super(c);this.record=record;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); }
     void setTrack(String key) { int next=key.hashCode();if(seed!=next){seed=next;invalidate();} }
     void setPlayback(boolean value,float progress) { this.progress=Math.max(0,Math.min(1,progress));playing=value;motion();invalidate(); }
@@ -32,7 +34,7 @@ final class RecordArt extends View {
     @Override protected void onDetachedFromWindow(){if(animator!=null){animator.cancel();animator=null;}super.onDetachedFromWindow();}
     @Override protected void onVisibilityChanged(View v,int visibility){super.onVisibilityChanged(v,visibility);motion();}
     @Override protected void onWindowVisibilityChanged(int visibility){super.onWindowVisibilityChanged(visibility);motion();}
-    boolean animating(){return animator!=null&&animator.isStarted();}
+    boolean hasMotion(){return animator!=null;}
     @Override protected void onDraw(Canvas c) {
         super.onDraw(c);float cx=getWidth()/2f,cy=getHeight()/2f,r=Math.min(cx,cy)*.91f;
         if(r<=0)return;
