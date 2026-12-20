@@ -41,11 +41,11 @@ Rendered Android previews use a small test collection:
 | --- | --- | --- |
 | ![Discover](docs/ui/discover.png) | ![Library](docs/ui/library.png) | ![Now Playing](docs/ui/now-playing.png) |
 
-Version 0.2.0 introduces a music-first layout inspired by the supplied glass player references:
+Version 0.2.1
 
-- **Discover:** a collection overview, connected playlists, and Wi-Fi sync status.
-- **Library:** saved songs, title/artist search, and one-tap collection playback.
-- **Now Playing:** circular generative artwork, a progress ring, scrubbing, previous/play/next controls, horizontal artwork swipes, and up to three upcoming songs from the actual playback queue.
+- **Discover:** connected playlists, recently saved songs, and Wi-Fi sync status.
+- **Library:** saved songs, title/artist search, Play all, and Import audio. Choose one or more files in the system picker. Offline stores a private copy of each unique track (512 MiB maximum per file).
+- **Now Playing:** circular generative artwork, a progress ring, scrubbing, shuffle, repeat queue, previous/play/next controls, horizontal artwork swipes, and up to three upcoming songs from the actual playback queue.
 - **Activity and Settings:** download diagnostics, Spotify connection, and retry controls.
 
 Artwork is a local generative placeholder, not the recording's original album cover. Motion honors Android's animator setting. Continuous record motion runs only while playback is active and the view is visible; leaving the player or the application stops its animation. The transparent surfaces have a static gradient fallback and do not require GPU blur support.
@@ -100,7 +100,7 @@ Open a workflow run to download the `android-check-reports` artifact, including 
    ```powershell
    $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
    & $adb devices
-   & $adb -d install -r "$env:USERPROFILE\Downloads\Offline-0.2.0.apk"
+   & $adb -d install -r "$env:USERPROFILE\Downloads\Offline-0.2.1-debug.apk"
    ```
 
    The phone should appear as `device`. The signed APK can update an earlier release signed with the same key and keep its data. Leave Play Protect enabled and stop if it blocks the install.
