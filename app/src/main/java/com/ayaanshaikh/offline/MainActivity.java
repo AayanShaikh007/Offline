@@ -270,7 +270,9 @@ public final class MainActivity extends Activity {
         item.addView(image, new LinearLayout.LayoutParams(dp(21), dp(21)));
         TextView caption = label(text, 9, active ? INK : MUTED, active);
         caption.setGravity(Gravity.CENTER);
-        caption.setSingleLine();
+        caption.setMaxLines(1);
+        caption.setEllipsize(TextUtils.TruncateAt.END);
+        caption.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         caption.setPadding(0, dp(4), 0, 0);
         item.addView(caption, new LinearLayout.LayoutParams(-1, -2));
         item.setContentDescription(text);

@@ -94,6 +94,7 @@ public class MusicUiTest {
                 assertTrue(store.file(filename).createNewFile());
                 store.saved(song, song.video(), filename);
             }
+            description(root,"Discover").performClick();screenshot(root,"discover");
             description(root,"Library").performClick();screenshot(root,"library");
             android.widget.EditText query = (android.widget.EditText) description(root, "Search library");
             query.setText("SHAWN");assertTrue(text(root,"Towards Home"));assertFalse(text(root,"Passage"));
