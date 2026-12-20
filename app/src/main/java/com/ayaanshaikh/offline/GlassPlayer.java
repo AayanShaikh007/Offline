@@ -23,6 +23,7 @@ final class GlassPlayer extends LinearLayout {
     private final View openDetails;
     private boolean dragging;
     private String renderedFile="";
+    private ImageButton shuffle, repeat;
     private List<OfflineStore.Song> renderedQueue;
 
     GlassPlayer(Context context,Supplier<PlaybackService> playback,boolean expanded,Runnable changeView){
@@ -76,7 +77,14 @@ final class GlassPlayer extends LinearLayout {
             addView(seek,new LayoutParams(-1,dp(40)));
             LinearLayout times=row();times.addView(elapsed,weight());times.addView(duration);addView(times);
             LinearLayout controls=row();controls.setGravity(Gravity.CENTER);
-            for(ImageButton b:new ImageButton[]{previous,play,next}){LayoutParams p=new LayoutParams(dp(b==play?64:56),dp(b==play?64:56));p.setMargins(dp(16),dp(22),dp(16),dp(22));controls.addView(b,p);}addView(controls);
+            shuffle=control("shuffle","Shuffle",false,()->withPlayback(PlaybackService::toggleShuffle));
+            repeat=control("repeat","Repeat queue",false,()->withPlayback(PlaybackService::toggleRepeat));
+            for(ImageButton button:new ImageButton[]{shuffle,previous,play,next,repeat}){
+                LayoutParams params=button==play ? new LayoutParams(dp(60),dp(60)) : new LayoutParams(0,dp(48),1);
+                params.setMargins(0,dp(18),0,dp(18));
+                controls.addView(button,params);
+            }
+            addView(controls);
             TextView nextLabel=text(19,MusicStyle.TEXT,true);nextLabel.setText("Up next");nextLabel.setPadding(0,dp(12),0,dp(14));addView(nextLabel);
             queue=new LinearLayout(context);queue.setOrientation(VERTICAL);addView(queue);
         }else{
@@ -103,19 +111,30 @@ final class GlassPlayer extends LinearLayout {
         if(changed&&expanded){MusicStyle.enter(artwork);MusicStyle.enter(title);MusicStyle.enter(artist);}
         if(queue!=null){
             PlaybackService service=playback.get();List<OfflineStore.Song> songs=service==null?List.of():service.upNext();
+            if(service!=null){
+                mode(shuffle,service.shuffled());
+                mode(repeat,service.repeating());
+            }
             if(!songs.equals(renderedQueue)){renderedQueue=songs;queue.removeAllViews();
-                if(songs.isEmpty()){TextView end=text(13,MusicStyle.MUTED,false);end.setText("You're all caught up. Choose another song from your library.");queue.addView(end);}
+                if(songs.isEmpty()){TextView end=text(13,MusicStyle.MUTED,false);end.setText("End of queue");queue.addView(end);}
                 for(OfflineStore.Song song:songs){
                     LinearLayout line=row();line.setPadding(0,dp(7),0,dp(7));RecordArt art=new RecordArt(getContext(),false);art.setTrack(song.title());line.addView(art,new LayoutParams(dp(44),dp(44)));
                     LinearLayout meta=new LinearLayout(getContext());meta.setOrientation(VERTICAL);meta.setPadding(dp(12),0,0,0);
                     TextView name=text(14,MusicStyle.TEXT,true);name.setText(song.title());name.setMaxLines(1);name.setEllipsize(TextUtils.TruncateAt.END);meta.addView(name);
                     TextView by=text(12,MusicStyle.MUTED,false);by.setText(song.artist());meta.addView(by);line.addView(meta,weight());
                     line.setMinimumHeight(dp(56));line.setBackground(MusicStyle.ripple(getContext(),0,12));line.setFocusable(true);line.setContentDescription("Play "+song.title());
-                    line.setOnClickListener(v->getContext().startForegroundService(new android.content.Intent(getContext(),PlaybackService.class).setAction(PlaybackService.PLAY).putExtra(PlaybackService.FILE,song.file()).putExtra(PlaybackService.PLAYLIST,song.playlist())));queue.addView(line);
+                    line.setOnClickListener(v->withPlayback(current->current.jumpTo(song)));queue.addView(line);
                 }
             }
         }
     }
+    private void mode(ImageButton button, boolean active) {
+        if(button.isSelected()==active) return;
+        button.setSelected(active);
+        button.setBackground(MusicStyle.ripple(getContext(),active?0x554E4099:0,40));
+        button.setColorFilter(active?MusicStyle.ACCENT:MusicStyle.TEXT);
+    }
+
     private ImageButton control(String icon,String description,boolean primary,Runnable action){
         ImageButton b=new ImageButton(getContext());b.setImageDrawable(new MusicIcon(icon,primary&&expanded?0xFF10101A:MusicStyle.TEXT));b.setContentDescription(description);
         b.setBackground(MusicStyle.ripple(getContext(),primary&&expanded?MusicStyle.TEXT:0,40));int pad=dp(primary&&expanded?20:13);b.setPadding(pad,pad,pad,pad);

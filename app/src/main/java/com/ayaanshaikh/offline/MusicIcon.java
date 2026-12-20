@@ -13,6 +13,20 @@ final class MusicIcon extends Drawable {
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.65f); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
         Path path=new Path();
         switch(name) {
+            case "shuffle" -> {
+                for(int i=0;i<2;i++){
+                    path.reset();path.moveTo(3,6);path.cubicTo(12,6,12,18,20,18);
+                    path.moveTo(17,15);path.lineTo(20,18);path.lineTo(17,21);
+                    c.drawPath(path,p);c.translate(0,24);c.scale(1,-1);
+                }
+            }
+            case "repeat" -> {
+                for(int i=0;i<2;i++){
+                    path.reset();path.moveTo(3,13);path.lineTo(3,10);path.quadTo(3,6,7,6);
+                    path.lineTo(18,6);path.moveTo(15,3);path.lineTo(18,6);path.lineTo(15,9);
+                    c.drawPath(path,p);c.rotate(180,12,12);
+                }
+            }
             case "play" -> {p.setStyle(Paint.Style.FILL);path.moveTo(9,5);path.lineTo(19,12);path.lineTo(9,19);path.close();c.drawPath(path,p);}
             case "pause" -> {p.setStyle(Paint.Style.FILL);c.drawRoundRect(7,5,10,19,1,1,p);c.drawRoundRect(14,5,17,19,1,1,p);}
             case "next", "previous" -> {if(name.equals("previous")){c.translate(24,0);c.scale(-1,1);}p.setStyle(Paint.Style.FILL);path.moveTo(6,6);path.lineTo(16,12);path.lineTo(6,18);path.close();c.drawPath(path,p);c.drawRoundRect(17,6,19,18,1,1,p);}

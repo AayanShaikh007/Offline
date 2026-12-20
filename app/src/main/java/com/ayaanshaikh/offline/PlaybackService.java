@@ -48,6 +48,8 @@ public final class PlaybackService extends Service {
     private final BroadcastReceiver noisy = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { pause(false); }
     };
+    private List<OfflineStore.Song> original = List.of();
+    private boolean shuffled, repeating;
     private List<OfflineStore.Song> queue = List.of();
     private int index;
     private MediaPlayer player;
@@ -129,8 +131,10 @@ public final class PlaybackService extends Service {
             error = "Audio file unavailable. Run a sync to restore it.";
             return;
         }
+        original = List.copyOf(downloaded);
         queue = downloaded;
         index = selected;
+        if (shuffled) shuffleCurrent();
         prepare();
     }
 
@@ -160,7 +164,7 @@ public final class PlaybackService extends Service {
             });
             player.setOnCompletionListener(finished -> {
                 if (player != finished) return;
-                if (index + 1 < queue.size()) next();
+                if (repeating || index + 1 < queue.size()) next();
                 else {
                     pause(false);
                     seek(0);
@@ -185,7 +189,42 @@ public final class PlaybackService extends Service {
     }
 
     List<OfflineStore.Song> upNext() {
-        return List.copyOf(queue.subList(Math.min(index + 1, queue.size()), Math.min(index + 4, queue.size())));
+        var upcoming = new ArrayList<OfflineStore.Song>();
+        int limit = repeating ? queue.size() : queue.size() - index - 1;
+        for (int offset = 1; offset <= Math.min(limit, 3); offset++) {
+            upcoming.add(queue.get((index + offset) % queue.size()));
+        }
+        return upcoming;
+    }
+
+    boolean shuffled() { return shuffled; }
+    boolean repeating() { return repeating; }
+    void toggleRepeat() { repeating = !repeating; }
+
+    private void shuffleCurrent() {
+        var mixed = new ArrayList<>(original);
+        var playing = mixed.remove(index);
+        java.util.Collections.shuffle(mixed);
+        mixed.add(0, playing);
+        queue = mixed;
+        index = 0;
+    }
+
+    void toggleShuffle() {
+        if (queue.isEmpty()) return;
+        shuffled = !shuffled;
+        if (shuffled) shuffleCurrent();
+        else {
+            index = original.indexOf(current());
+            queue = original;
+        }
+    }
+
+    void jumpTo(OfflineStore.Song song) {
+        int position = queue.indexOf(song);
+        if (position < 0) return;
+        index = position;
+        prepare();
     }
 
     void toggle() {
@@ -195,15 +234,15 @@ public final class PlaybackService extends Service {
     }
 
     void next() {
-        if (index + 1 >= queue.size()) return;
-        index++;
+        if (queue.isEmpty() || (!repeating && index + 1 >= queue.size())) return;
+        index = (index + 1) % queue.size();
         prepare();
     }
 
     void previous() {
         if (ready && player.getCurrentPosition() > 3000) seek(0);
-        else if (index > 0) {
-            index--;
+        else if (!queue.isEmpty() && (index > 0 || repeating)) {
+            index = (index + queue.size() - 1) % queue.size();
             prepare();
         } else {
             seek(0);
@@ -307,7 +346,7 @@ public final class PlaybackService extends Service {
         playWhenReady = false;
         resumeOnFocus = false;
         audio.abandonAudioFocusRequest(focus);
-        queue = List.of();
+        original = queue = List.of();
         session.setActive(false);
         stopForeground(STOP_FOREGROUND_REMOVE);
         foreground = false;
