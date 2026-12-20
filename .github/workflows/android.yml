@@ -59,6 +59,7 @@ jobs:
             app/build/reports/tests/testDebugTransport/
             app/build/test-results/testDebugTransport/
             app/build/reports/lint-results-debug.*
+            app/build/reports/ui/
           if-no-files-found: ignore
           retention-days: 7
 

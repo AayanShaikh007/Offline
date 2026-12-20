@@ -43,12 +43,12 @@ public class AppFlowTest {
         try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
             var app = controller.get();
             View root = app.getWindow().getDecorView();
-            assertNotNull(find(root, "[ No sources linked ]"));
-            find(root, "02 / vault").performClick();
-            assertNotNull(find(root, "[ No local audio yet ]"));
-            find(root, "03 / logs").performClick();
-            assertNotNull(find(root, "[ No events yet ]"));
-            find(root, "⚙").performClick();
+            assertNotNull(find(root, "Your collection starts here"));
+            ((View) find(root, "Library").getParent()).performClick();
+            assertNotNull(find(root, "A little quiet in here"));
+            ((View) find(root, "Activity").getParent()).performClick();
+            assertNotNull(find(root, "No events yet"));
+            ((View) find(root, "Settings").getParent()).performClick();
             assertNotNull(find(root, "Connect Spotify"));
             controller.recreate();
             assertNotNull(find(controller.get().getWindow().getDecorView(), "Connect Spotify"));

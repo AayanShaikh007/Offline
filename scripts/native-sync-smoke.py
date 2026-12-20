@@ -149,7 +149,7 @@ def main():
         texts = [n.get("text", "") for n in view.iter("node")]
         if not all(any("Native smoke " + str(i) in t for t in texts) for i in range(3)):
             raise RuntimeError("Sources did not render all fixture playlists")
-        log_tab = next(n for n in view.iter("node") if n.get("text") == "03 / logs")
+        log_tab = next(n for n in view.iter("node") if n.get("text") == "Activity")
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", log_tab.get("bounds")))
         shell("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
         logs = ui("log")
