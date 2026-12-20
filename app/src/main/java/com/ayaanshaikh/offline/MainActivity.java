@@ -419,6 +419,47 @@ public final class MainActivity extends Activity {
         tracks(songs);
     }
 
+    private static final int PICK_AUDIO = 101;
+    private static final ExecutorService IMPORT_IO = Executors.newSingleThreadExecutor();
+
+    private void pickAudio() {
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("audio/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try { startActivityForResult(picker, PICK_AUDIO); }
+        catch (android.content.ActivityNotFoundException unavailable) { toast("No file picker available"); }
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_AUDIO || result != RESULT_OK || data == null) return;
+        var documents = new java.util.LinkedHashSet<Uri>();
+        var clips = data.getClipData();
+        if (clips != null) {
+            for (int i = 0; i < clips.getItemCount(); i++) documents.add(clips.getItemAt(i).getUri());
+        }
+        documents.add(data.getData());
+        documents.remove(null);
+        if (documents.isEmpty()) return;
+        toast("Importing " + documents.size());
+        IMPORT_IO.execute(() -> {
+            int added = 0, failed = 0;
+            for (Uri uri : documents) {
+                try {
+                    if (LocalAudio.add(getContentResolver(), uri, store)) added++;
+                } catch (Exception e) { failed++; }
+            }
+            String report = added + " imported · " + (documents.size() - added - failed) + " duplicates · " + failed + " failed";
+            store.log(report);
+            main.post(() -> {
+                if (isDestroyed() || isFinishing()) return;
+                libraryQuery = "";
+                trackPage = 0;
+                updateBody(true);
+                toast(report);
+            });
+        });
+    }
+
     private void vault() {
         var all = store.library();
         heading("Library", all.size() + " songs · available offline");
@@ -443,7 +484,10 @@ public final class MainActivity extends Activity {
         field.setText(libraryQuery);
         search.addView(field, weighted());
         body.addView(search, cardLayout());
-        if (!all.isEmpty()) body.addView(button("Play collection", true, () -> playSong(all.get(0))), cardLayout());
+        LinearLayout actions = row();
+        if (!all.isEmpty()) actions.addView(button("Play all", true, () -> playSong(all.get(0))), weighted());
+        actions.addView(button("Import audio", all.isEmpty(), this::pickAudio), weighted());
+        body.addView(actions, cardLayout());
         LinearLayout results = column();
         body.addView(results);
         renderLibraryResults(results, all);
