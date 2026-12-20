@@ -1,6 +1,23 @@
 <resources>
-    <style name="OfflinePlayerSheet" parent="android:style/Theme.Material.Dialog.NoActionBar">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
+    <style name="OfflineTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#C6B4FF</item>
+        <item name="android:windowBackground">#080910</item>
+        <item name="android:navigationBarColor">#080910</item>
+        <item name="android:statusBarColor">#080910</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="OfflinePlayerSheet" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowBackground">#080910</item>
+        <item name="android:colorAccent">#C6B4FF</item>
+        <item name="android:windowAnimationStyle">@style/PlayerMotion</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="PlayerMotion">
+        <item name="android:windowEnterAnimation">@anim/player_enter</item>
+        <item name="android:windowExitAnimation">@anim/player_exit</item>
     </style>
 </resources>

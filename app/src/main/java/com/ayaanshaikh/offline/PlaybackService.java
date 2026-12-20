@@ -184,6 +184,10 @@ public final class PlaybackService extends Service {
                 ready ? player.getDuration() : 0, ready && player.isPlaying(), ready, error);
     }
 
+    List<OfflineStore.Song> upNext() {
+        return List.copyOf(queue.subList(Math.min(index + 1, queue.size()), Math.min(index + 4, queue.size())));
+    }
+
     void toggle() {
         if (player == null) return;
         if (playWhenReady) pause(false);

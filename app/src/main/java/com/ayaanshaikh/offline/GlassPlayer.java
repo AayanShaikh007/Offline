@@ -2,250 +2,128 @@ package com.ayaanshaikh.offline;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.SeekBar;
-import android.widget.TextView;
+import android.widget.*;
+import java.util.*;
+import java.util.function.*;
 
-import java.util.Locale;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
-
+/** Compact dock and full player share the same real playback state and controls. */
 final class GlassPlayer extends LinearLayout {
-    private static final int MINT = 0xFFC8F973;
-    private static final int TEXT = 0xFFF1F6ED;
-    private static final int SUBTLE = 0xFFB7C4BC;
-    private static final int LINE = 0x557DAB93;
-    private static final int RIPPLE = 0x447DAB93;
-
     private final Supplier<PlaybackService> playback;
     private final boolean expanded;
-    private final TextView title;
-    private final TextView artist;
-    private final TextView elapsed;
-    private final TextView duration;
-    private final TextView play;
-    private final TextView previous;
-    private final TextView next;
+    private final TextView title, artist, elapsed, duration;
+    private final ImageButton play, previous, next;
     private final SeekBar seek;
+    private final RecordArt artwork;
+    private final LinearLayout queue;
     private final View openDetails;
     private boolean dragging;
+    private String renderedFile="";
+    private List<OfflineStore.Song> renderedQueue;
 
-    GlassPlayer(Context context, Supplier<PlaybackService> playback, boolean expanded, Runnable changeView) {
-        super(context);
-        this.playback = playback;
-        this.expanded = expanded;
-        setOrientation(VERTICAL);
-        int side = dp(expanded ? 22 : 12);
-        setPadding(side, dp(expanded ? 12 : 5), side, dp(expanded ? 20 : 6));
-        if (!expanded) setBackground(surface(context));
-
-        title = text(expanded ? 25 : 14, TEXT, true);
-        title.setMaxLines(expanded ? 3 : 1);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        artist = text(expanded ? 14 : 11, SUBTLE, false);
-        artist.setMaxLines(expanded ? 3 : 1);
-        artist.setEllipsize(TextUtils.TruncateAt.END);
-        elapsed = text(11, SUBTLE, false);
-        duration = text(11, SUBTLE, false);
-
-        previous = control("‹‹", "Previous track", false, () -> withPlayback(PlaybackService::previous));
-        play = control("▶", "Play", true, () -> withPlayback(PlaybackService::toggle));
-        next = control("››", "Next track", false, () -> withPlayback(PlaybackService::next));
-
-        LinearLayout controls = horizontal();
-        controls.setGravity(Gravity.CENTER);
-        for (TextView button : new TextView[]{previous, play, next}) {
-            int width = expanded ? (button == play ? 68 : 54) : 48;
-            LayoutParams params = new LayoutParams(dp(width), dp(expanded ? 54 : 48));
-            int gap = dp(expanded ? 6 : 2);
-            params.setMargins(gap, 0, gap, 0);
-            controls.addView(button, params);
-        }
-
-        seek = new SeekBar(context);
-        seek.setProgressTintList(ColorStateList.valueOf(MINT));
-        seek.setProgressBackgroundTintList(ColorStateList.valueOf(0x667DAB93));
-        seek.setThumbTintList(ColorStateList.valueOf(MINT));
-        seek.setContentDescription("Playback position");
-        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar bar, int value, boolean user) {
-                if (!user) return;
-                elapsed.setText(time(value));
-                if (!dragging) withPlayback(service -> service.seek(value));
-            }
-
-            @Override public void onStartTrackingTouch(SeekBar bar) { dragging = true; }
-
-            @Override public void onStopTrackingTouch(SeekBar bar) {
-                dragging = false;
-                withPlayback(service -> service.seek(bar.getProgress()));
-            }
-        });
-
+    GlassPlayer(Context context,Supplier<PlaybackService> playback,boolean expanded,Runnable changeView){
+        super(context);this.playback=playback;this.expanded=expanded;
+        setOrientation(VERTICAL);setPadding(dp(expanded?26:12),dp(expanded?18:8),dp(expanded?26:12),dp(expanded?30:4));
+        setBackground(expanded?MusicStyle.atmosphere():surface(context));
+        title=text(expanded?30:14,MusicStyle.TEXT,true);title.setMaxLines(expanded?2:1);title.setEllipsize(TextUtils.TruncateAt.END);
+        artist=text(expanded?15:12,MusicStyle.MUTED,false);artist.setMaxLines(1);artist.setEllipsize(TextUtils.TruncateAt.END);
+        elapsed=text(11,MusicStyle.MUTED,false);duration=text(11,MusicStyle.MUTED,false);
+        play=control("play","Play",true,()->withPlayback(PlaybackService::toggle));
+        previous=control("previous","Previous track",false,()->withPlayback(PlaybackService::previous));
+        next=control("next","Next track",false,()->withPlayback(PlaybackService::next));
+        artwork=new RecordArt(context,expanded);
         if (expanded) {
-            openDetails = null;
-            var heading = horizontal();
-            var caption = text(11, MINT, true);
-            caption.setText("NOW PLAYING");
-            caption.setLetterSpacing(.12f);
-            heading.addView(caption, weight());
-            heading.addView(control("⌄", "Close now playing", false, changeView), new LayoutParams(dp(48), dp(48)));
-            addView(heading);
-            addArtwork();
-            title.setGravity(Gravity.CENTER);
-            artist.setGravity(Gravity.CENTER);
-            addView(title, new LayoutParams(-1, -2));
-            addView(artist, new LayoutParams(-1, -2));
-            addView(seek, new LayoutParams(-1, dp(48)));
-            var times = horizontal();
-            times.addView(elapsed, weight());
-            times.addView(duration);
-            addView(times);
-            var controlParams = new LayoutParams(-1, -2);
-            controlParams.topMargin = dp(12);
-            addView(controls, controlParams);
-        } else {
-            var row = horizontal();
-            var info = new LinearLayout(context);
-            info.setOrientation(VERTICAL);
-            info.setMinimumHeight(dp(48));
-            info.setGravity(Gravity.CENTER_VERTICAL);
-            info.setPadding(dp(4), 0, 0, 0);
-            info.addView(title);
-            info.addView(artist);
-            var details = horizontal();
-            openDetails = details;
-            details.setBackground(ripple(Color.TRANSPARENT, dp(10)));
-            details.setOnClickListener(view -> changeView.run());
-            details.setFocusable(true);
-            details.addView(info, weight());
-            var expand = text(16, MINT, true);
-            expand.setText("↗");
-            expand.setGravity(Gravity.CENTER);
-            details.addView(expand, new LayoutParams(dp(24), -2));
-            row.addView(details, weight());
-            row.addView(controls);
-            addView(row);
-            addView(seek, new LayoutParams(-1, dp(32)));
+            android.view.GestureDetector gestures = new android.view.GestureDetector(context,
+                    new android.view.GestureDetector.SimpleOnGestureListener() {
+                @Override public boolean onDown(android.view.MotionEvent e) { return true; }
+                @Override public boolean onFling(android.view.MotionEvent start, android.view.MotionEvent end, float vx, float vy) {
+                    if (start == null || end == null) return false;
+                    float dx = end.getX() - start.getX(), dy = end.getY() - start.getY();
+                    if (Math.abs(dx) < dp(64) || Math.abs(dx) < Math.abs(dy)) return false;
+                    withPlayback(dx < 0 ? PlaybackService::next : PlaybackService::previous);
+                    return true;
+                }
+            });
+            artwork.setOnTouchListener((view, event) -> {
+                if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) view.getParent().requestDisallowInterceptTouchEvent(true);
+                if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP || event.getActionMasked() == android.view.MotionEvent.ACTION_CANCEL) view.getParent().requestDisallowInterceptTouchEvent(false);
+                return gestures.onTouchEvent(event);
+            });
+        }
+        seek=new SeekBar(context);seek.setProgressTintList(ColorStateList.valueOf(MusicStyle.ACCENT));
+        seek.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF363445));seek.setThumbTintList(ColorStateList.valueOf(MusicStyle.TEXT));seek.setContentDescription("Playback position");
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            @Override public void onProgressChanged(SeekBar b,int value,boolean user){if(user){elapsed.setText(time(value));if(!dragging)withPlayback(s->s.seek(value));}}
+            @Override public void onStartTrackingTouch(SeekBar b){dragging=true;}
+            @Override public void onStopTrackingTouch(SeekBar b){dragging=false;withPlayback(s->s.seek(b.getProgress()));}
+        });
+        if(expanded){
+            openDetails=null;
+            LinearLayout top=row();top.addView(control("down","Close now playing",false,changeView),new LayoutParams(dp(48),dp(48)));
+            TextView caption=text(11,MusicStyle.MUTED,true);caption.setText("NOW PLAYING");caption.setLetterSpacing(.16f);caption.setGravity(Gravity.CENTER);
+            top.addView(caption,weight());top.addView(new View(context),new LayoutParams(dp(48),dp(48)));addView(top);
+            title.setPadding(0,dp(28),0,dp(5));addView(title);addView(artist);
+            FrameLayout stage=new FrameLayout(context);
+            int size=Math.min(290,context.getResources().getConfiguration().screenWidthDp-52);
+            stage.addView(artwork,new FrameLayout.LayoutParams(dp(size),dp(size),Gravity.CENTER));
+            LayoutParams artParams=new LayoutParams(-1,dp(size+24));artParams.topMargin=dp(14);addView(stage,artParams);
+            addView(seek,new LayoutParams(-1,dp(40)));
+            LinearLayout times=row();times.addView(elapsed,weight());times.addView(duration);addView(times);
+            LinearLayout controls=row();controls.setGravity(Gravity.CENTER);
+            for(ImageButton b:new ImageButton[]{previous,play,next}){LayoutParams p=new LayoutParams(dp(b==play?64:56),dp(b==play?64:56));p.setMargins(dp(16),dp(22),dp(16),dp(22));controls.addView(b,p);}addView(controls);
+            TextView nextLabel=text(19,MusicStyle.TEXT,true);nextLabel.setText("Up next");nextLabel.setPadding(0,dp(12),0,dp(14));addView(nextLabel);
+            queue=new LinearLayout(context);queue.setOrientation(VERTICAL);addView(queue);
+        }else{
+            queue=null;LinearLayout line=row();
+            LinearLayout detail=row();openDetails=detail;
+            detail.addView(artwork,new LayoutParams(dp(48),dp(48)));
+            LinearLayout meta=new LinearLayout(context);meta.setOrientation(VERTICAL);meta.setPadding(dp(10),0,dp(4),0);meta.addView(title);meta.addView(artist);detail.addView(meta,weight());
+            detail.setMinimumHeight(dp(48));detail.setContentDescription("Open now playing");detail.setFocusable(true);detail.setOnClickListener(v->changeView.run());
+            line.addView(detail,weight());line.addView(play,new LayoutParams(dp(48),dp(48)));line.addView(next,new LayoutParams(dp(48),dp(48)));addView(line);
+            addView(seek,new LayoutParams(-1,dp(24)));
         }
     }
-
-    void render(PlaybackService.Now state) {
-        boolean hasTrack = !state.file().isEmpty();
-        title.setText(state.title().isEmpty() ? "Playback error" : state.title());
-        if (openDetails != null) {
-            openDetails.setContentDescription("Open now playing: " + title.getText());
-        }
-        String subtitle = state.error().isEmpty() ? state.artist() : state.error();
-        if (!expanded && state.error().isEmpty()) {
-            String times = time(state.position()) + " / " + time(state.duration());
-            subtitle = subtitle.isEmpty() ? times : times + " · " + subtitle;
-        }
-        artist.setText(subtitle);
-        play.setText(state.playing() ? "Ⅱ" : "▶");
-        play.setContentDescription(state.playing() ? "Pause" : "Play");
-        previous.setEnabled(hasTrack);
-        play.setEnabled(hasTrack);
-        next.setEnabled(hasTrack);
-        seek.setEnabled(state.ready());
+    void render(PlaybackService.Now state){
+        boolean changed=!renderedFile.equals(state.file());renderedFile=state.file();
+        title.setText(state.title().isEmpty()?"Playback unavailable":state.title());
+        if(openDetails!=null)openDetails.setContentDescription("Open now playing: "+title.getText());
+        artist.setText(state.error().isEmpty()?state.artist():state.error());
+        play.setImageDrawable(new MusicIcon(state.playing()?"pause":"play",expanded?0xFF10101A:MusicStyle.TEXT));
+        play.setContentDescription(state.playing()?"Pause":"Play");
+        boolean hasTrack=!state.file().isEmpty();play.setEnabled(hasTrack);previous.setEnabled(hasTrack);next.setEnabled(hasTrack);seek.setEnabled(state.ready());
         duration.setText(time(state.duration()));
-        if (!dragging) {
-            elapsed.setText(time(state.position()));
-            seek.setMax(Math.max(1, state.duration()));
-            seek.setProgress(state.position());
+        if(!dragging){elapsed.setText(time(state.position()));seek.setMax(Math.max(1,state.duration()));seek.setProgress(state.position());}
+        artwork.setTrack(state.title());artwork.setPlayback(state.playing(),state.duration()>0?(float)state.position()/state.duration():0);
+        if(changed&&expanded){MusicStyle.enter(artwork);MusicStyle.enter(title);MusicStyle.enter(artist);}
+        if(queue!=null){
+            PlaybackService service=playback.get();List<OfflineStore.Song> songs=service==null?List.of():service.upNext();
+            if(!songs.equals(renderedQueue)){renderedQueue=songs;queue.removeAllViews();
+                if(songs.isEmpty()){TextView end=text(13,MusicStyle.MUTED,false);end.setText("You're all caught up. Choose another song from your library.");queue.addView(end);}
+                for(OfflineStore.Song song:songs){
+                    LinearLayout line=row();line.setPadding(0,dp(7),0,dp(7));RecordArt art=new RecordArt(getContext(),false);art.setTrack(song.title());line.addView(art,new LayoutParams(dp(44),dp(44)));
+                    LinearLayout meta=new LinearLayout(getContext());meta.setOrientation(VERTICAL);meta.setPadding(dp(12),0,0,0);
+                    TextView name=text(14,MusicStyle.TEXT,true);name.setText(song.title());name.setMaxLines(1);name.setEllipsize(TextUtils.TruncateAt.END);meta.addView(name);
+                    TextView by=text(12,MusicStyle.MUTED,false);by.setText(song.artist());meta.addView(by);line.addView(meta,weight());
+                    line.setMinimumHeight(dp(56));line.setBackground(MusicStyle.ripple(getContext(),0,12));line.setFocusable(true);line.setContentDescription("Play "+song.title());
+                    line.setOnClickListener(v->getContext().startForegroundService(new android.content.Intent(getContext(),PlaybackService.class).setAction(PlaybackService.PLAY).putExtra(PlaybackService.FILE,song.file()).putExtra(PlaybackService.PLAYLIST,song.playlist())));queue.addView(line);
+                }
+            }
         }
     }
-
-    private void addArtwork() {
-        var art = new FrameLayout(getContext());
-        art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        var background = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF34504A, 0xFF302746});
-        background.setCornerRadius(dp(24));
-        background.setStroke(dp(1), LINE);
-        art.setBackground(background);
-        for (int size : new int[]{88, 64, 40}) {
-            var ring = new View(getContext());
-            var circle = new GradientDrawable();
-            circle.setShape(GradientDrawable.OVAL);
-            circle.setColor(size == 40 ? 0x443EC09D : Color.TRANSPARENT);
-            circle.setStroke(dp(1), 0x88A8D6B5);
-            ring.setBackground(circle);
-            art.addView(ring, new FrameLayout.LayoutParams(dp(size), dp(size), Gravity.CENTER));
-        }
-        var note = text(22, TEXT, true);
-        note.setText("♪");
-        note.setGravity(Gravity.CENTER);
-        art.addView(note, new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
-        var params = new LayoutParams(dp(116), dp(116));
-        params.gravity = Gravity.CENTER_HORIZONTAL;
-        params.bottomMargin = dp(14);
-        addView(art, params);
+    private ImageButton control(String icon,String description,boolean primary,Runnable action){
+        ImageButton b=new ImageButton(getContext());b.setImageDrawable(new MusicIcon(icon,primary&&expanded?0xFF10101A:MusicStyle.TEXT));b.setContentDescription(description);
+        b.setBackground(MusicStyle.ripple(getContext(),primary&&expanded?MusicStyle.TEXT:0,40));int pad=dp(primary&&expanded?20:13);b.setPadding(pad,pad,pad,pad);
+        b.setOnClickListener(v->action.run());return b;
     }
-
-    static GradientDrawable surface(Context context) {
-        float density = context.getResources().getDisplayMetrics().density;
-        var drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xEE294039, 0xF01D232C, 0xF0232035});
-        drawable.setCornerRadius(22 * density);
-        drawable.setStroke(Math.round(density), LINE);
-        return drawable;
-    }
-
-    private void withPlayback(Consumer<PlaybackService> action) {
-        PlaybackService service = playback.get();
-        if (service != null) action.accept(service);
-    }
-
-    private TextView control(String glyph, String description, boolean primary, Runnable action) {
-        var button = text(expanded ? 23 : 17, primary ? 0xFF172314 : TEXT, true);
-        button.setText(glyph);
-        button.setGravity(Gravity.CENTER);
-        button.setContentDescription(description);
-        button.setBackground(ripple(primary ? MINT : 0x226CA88F, dp(16)));
-        button.setFocusable(true);
-        button.setOnClickListener(view -> action.run());
-        return button;
-    }
-
-    private RippleDrawable ripple(int fill, int radius) {
-        var color = new GradientDrawable();
-        color.setColor(fill);
-        color.setCornerRadius(radius);
-        var mask = new GradientDrawable();
-        mask.setColor(Color.WHITE);
-        mask.setCornerRadius(radius);
-        return new RippleDrawable(ColorStateList.valueOf(RIPPLE), color, mask);
-    }
-
-    private TextView text(int size, int color, boolean bold) {
-        var view = new TextView(getContext());
-        view.setTextSize(size);
-        view.setTextColor(color);
-        view.setTypeface(Typeface.MONOSPACE, bold ? Typeface.BOLD : Typeface.NORMAL);
-        return view;
-    }
-
-    private LinearLayout horizontal() {
-        var row = new LinearLayout(getContext());
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        return row;
-    }
-
-    private static LayoutParams weight() { return new LayoutParams(0, -2, 1); }
-
-    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
-
-    private static String time(int millis) {
-        int seconds = millis / 1000;
-        return String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
-    }
+    private void withPlayback(Consumer<PlaybackService> action){PlaybackService s=playback.get();if(s!=null)action.accept(s);}
+    static GradientDrawable surface(Context c){return MusicStyle.glass(c,true);}
+    private TextView text(int size,int color,boolean bold){TextView t=new TextView(getContext());t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",Typeface.NORMAL));return t;}
+    private LinearLayout row(){LinearLayout r=new LinearLayout(getContext());r.setGravity(Gravity.CENTER_VERTICAL);return r;}
+    private static LayoutParams weight(){return new LayoutParams(0,-2,1);}
+    private int dp(int n){return MusicStyle.dp(getContext(),n);}
+    private static String time(int ms){int s=Math.max(0,ms)/1000;return String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}
 }

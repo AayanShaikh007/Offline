@@ -39,6 +39,7 @@ final class DownloadRing extends View {
         float start = progress < 0 ? (SystemClock.uptimeMillis() % 1_000) * .36f : -90;
         float sweep = progress < 0 ? 90 : progress * 3.6f;
         canvas.drawArc(x - radius, y - radius, x + radius, y + radius, start, sweep, false, paint);
-        if (progress < 0) postInvalidateOnAnimation();
+        if (progress < 0 && isShown() && getWindowVisibility() == VISIBLE
+                && android.animation.ValueAnimator.areAnimatorsEnabled()) postInvalidateOnAnimation();
     }
 }

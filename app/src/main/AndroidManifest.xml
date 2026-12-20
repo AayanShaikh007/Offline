@@ -10,7 +10,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@drawable/ic_offline"
         android:label="Offline"
-        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:theme="@style/OfflineTheme"
         android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
