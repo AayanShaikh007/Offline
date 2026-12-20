@@ -208,7 +208,7 @@ public final class MainActivity extends Activity {
         network = label("", 10, GREEN, false);
         network.setPadding(dp(8), dp(6), dp(8), dp(6));
         header.addView(network);
-        header.addView(iconButton("settings", "Settings", () -> selectPage(Page.SETTINGS, null)));
+
         root.addView(header);
 
         scroll = new ScrollView(this);
@@ -269,8 +269,10 @@ public final class MainActivity extends Activity {
         image.setImageDrawable(new MusicIcon(icon, active ? GREEN : MUTED));
         item.addView(image, new LinearLayout.LayoutParams(dp(21), dp(21)));
         TextView caption = label(text, 9, active ? INK : MUTED, active);
+        caption.setGravity(Gravity.CENTER);
+        caption.setSingleLine();
         caption.setPadding(0, dp(4), 0, 0);
-        item.addView(caption);
+        item.addView(caption, new LinearLayout.LayoutParams(-1, -2));
         item.setContentDescription(text);
         item.setSelected(active);
         click(item, () -> selectPage(target, null));
@@ -297,7 +299,7 @@ public final class MainActivity extends Activity {
             selected = refreshed.get();
             state = List.of(selected, store.songs(selected.link().key()));
         } else if (page == Page.SOURCES) {
-            state = store.playlists();
+            state = List.of(store.playlists(), store.recent());
         } else if (page == Page.VAULT) {
             state = store.library();
         } else if (page == Page.LOG) {
@@ -354,34 +356,13 @@ public final class MainActivity extends Activity {
     }
 
     private void sources() {
-        heading("YOUR DAILY SOUNDTRACK", "Music, uninterrupted.", "Your playlists. Always within reach.");
-        FrameLayout hero = new FrameLayout(this);
-        hero.setBackground(MusicStyle.glass(this, true));
-        hero.setPadding(dp(20), dp(20), dp(12), dp(20));
-        RecordArt art = new RecordArt(this, true);
-        art.setTrack("Offline collection");
-        hero.addView(art, new FrameLayout.LayoutParams(dp(136), dp(136), Gravity.END | Gravity.CENTER_VERTICAL));
-        LinearLayout copy = column();
-        TextView kicker = label("MADE TO GO WITH YOU", 9, GREEN, true);
-        kicker.setLetterSpacing(.10f);
-        copy.addView(kicker);
-        TextView title = label("Your music.\nNo limits on where.", 23, INK, true);
-        title.setPadding(0, dp(12), 0, dp(10));
-        copy.addView(title);
-        TextView stats = label(store.library().size() + " songs saved", 12, MUTED, false);
-        copy.addView(stats);
-        copy.addView(button("Open library  →", false, () -> selectPage(Page.VAULT, null)));
-        hero.addView(copy, new FrameLayout.LayoutParams(-1, -2));
-        // Reserve room for the record at large text sizes instead of drawing text over it.
-        copy.setPadding(0, 0, dp(112), 0);
-        body.addView(hero, cardLayout());
+        var playlists = store.playlists();
+        heading("Playlists", "");
         LinearLayout actions = row();
         actions.addView(button("+ Add playlist", true, this::addPlaylist), weighted());
         actions.addView(button("Sync now", false, this::syncNow), weighted());
         body.addView(actions, cardLayout());
-        section("Your playlists", store.playlists().size() + " connected");
-        var playlists = store.playlists();
-        if (playlists.isEmpty()) empty("Your collection starts here", "Add a public YouTube Music or Spotify playlist. New songs will be saved on Wi-Fi.");
+        if (playlists.isEmpty()) empty("No playlists yet", "YouTube Music  ·  Spotify");
         for (var entry : playlists) {
             LinearLayout tile = row();
             tile.setPadding(dp(12), dp(12), dp(14), dp(12));
@@ -397,6 +378,12 @@ public final class MainActivity extends Activity {
             tile.addView(meta, weighted());tile.addView(label("›", 24, MUTED, false));
             click(tile, () -> selectPage(Page.SOURCES, entry));body.addView(tile, cardLayout());
         }
+        var recent = store.recent();
+        if (!recent.isEmpty()) {
+            section("Recently saved", "");
+            for (var song : recent) trackRow(song, body);
+        }
+        if (playlists.isEmpty()) return;
         LinearLayout status = card();
         status.addView(label("Playlist sync", 13, INK, true));
         pulse = label("", 12, MUTED, false);pulse.setMaxLines(2);status.addView(pulse);
@@ -408,14 +395,15 @@ public final class MainActivity extends Activity {
         body.addView(button("‹  Your playlists", false, () -> selectPage(Page.SOURCES, null)), cardLayout());
         RecordArt cover = new RecordArt(this, false);cover.setTrack(selected.title());
         var coverLayout = new LinearLayout.LayoutParams(dp(142), dp(142));coverLayout.gravity = Gravity.CENTER_HORIZONTAL;coverLayout.bottomMargin = dp(18);body.addView(cover, coverLayout);
-        heading(selected.link().source().equals("spotify") ? "SPOTIFY PLAYLIST" : "YOUTUBE MUSIC PLAYLIST", selected.title(), status);
+        heading(selected.title(), status);
         var songs = store.songs(selected.link().key());
         long saved = songs.stream().filter(s -> s.file() != null).count();
         if (selected.checked() != 0) {
             body.addView(label(saved + " / " + songs.size() + " available offline", 12, GREEN, true), cardLayout());
         }
         LinearLayout actions = row();
-        actions.addView(button("← Playlists", false, () -> selectPage(Page.SOURCES, null)), weighted());
+        songs.stream().filter(song -> song.file() != null).findFirst().ifPresent(first ->
+                actions.addView(button("Play", true, () -> playSong(first)), weighted()));
         actions.addView(button("Open source", false, () -> launch(Uri.parse(selected.link().url()))), weighted());
         actions.addView(button("Untrack", false, this::untrack), weighted());
         body.addView(actions, cardLayout());
@@ -433,7 +421,7 @@ public final class MainActivity extends Activity {
 
     private void vault() {
         var all = store.library();
-        heading("YOUR COLLECTION", "Library", all.size() + " songs · available offline");
+        heading("Library", all.size() + " songs · available offline");
         LinearLayout search = row();
         search.setPadding(dp(12), dp(2), dp(12), dp(2));
         search.setBackground(MusicStyle.glass(this, false));
@@ -483,7 +471,7 @@ public final class MainActivity extends Activity {
                 (song.title() + " " + song.artist()).toLowerCase(Locale.ROOT).contains(libraryQuery.trim().toLowerCase(Locale.ROOT))).toList();
         results.removeAllViews();
         section(libraryQuery.isBlank() ? "All songs" : "Search results", Integer.toString(songs.size()), results);
-        if (all.isEmpty()) empty("A little quiet in here", "Add a playlist on Discover. Your downloaded music will live here, ready for wherever you go.", results);
+        if (all.isEmpty()) empty("No saved songs", "Import audio or sync a playlist.", results);
         else if (songs.isEmpty()) empty("No songs found", "Try another song title or artist.", results);
         tracks(songs, results);
     }
@@ -552,7 +540,7 @@ public final class MainActivity extends Activity {
     }
 
     private void log() {
-        heading("KEEPING YOU UP TO DATE", "Activity", "Downloads, playlist updates, and anything that needs your attention.");
+        heading("Activity", "");
         var events = store.events();
         if (events.isEmpty()) empty("No events yet", "Sync activity will appear here.");
         for (var event : events) {
@@ -568,10 +556,10 @@ public final class MainActivity extends Activity {
     }
 
     private void settings() {
-        heading("MAKE IT YOURS", "Settings", "Your accounts, downloads, and listening preferences.");
+        heading("Settings", "");
         LinearLayout account = card();
         account.addView(label("Spotify  ·  " + (spotify.connected() ? "Connected" : "Connect your account"), 13, GREEN, true));
-        account.addView(label("Create a Spotify developer app, register this redirect URI, and enter its Client ID.", 13, MUTED, false));
+        account.addView(label("Spotify app redirect URI", 13, MUTED, false));
         TextView redirect = label(SpotifySource.REDIRECT, 12, INK, false);
         redirect.setTextIsSelectable(true);
         account.addView(redirect);
@@ -580,7 +568,7 @@ public final class MainActivity extends Activity {
         body.addView(account, cardLayout());
         LinearLayout sync = card();
         sync.addView(label("Smart downloads", 13, GREEN, true));
-        sync.addView(label("Checks about once an hour. Android may defer checks on low battery or low storage.", 13, MUTED, false));
+        sync.addView(label("Hourly  ·  Wi-Fi only", 13, MUTED, false));
         sync.addView(button("Retry failed downloads", false, () -> {
             store.retry();
             SyncJob.request(this, false);
@@ -610,16 +598,13 @@ public final class MainActivity extends Activity {
         parent.addView(row);
     }
 
-    private void heading(String eyebrow, String title, String detail) {
-        TextView overline = label(eyebrow, 11, GREEN, true);
-        overline.setLetterSpacing(.12f);
-        overline.setPadding(0, 0, 0, dp(10));
-        body.addView(overline);
+    private void heading(String title, String detail) {
         TextView name = label(title, 32, INK, true);
         name.setPadding(0, dp(4), 0, dp(2));
         name.setMaxLines(3);
         name.setEllipsize(TextUtils.TruncateAt.END);
         body.addView(name);
+        if (detail.isEmpty()) { name.setPadding(0, 0, 0, dp(16)); return; }
         TextView summary = label(detail, 13, MUTED, false);
         summary.setPadding(0, dp(8), 0, dp(24));
         body.addView(summary);

@@ -145,10 +145,13 @@ final class OfflineStore extends SQLiteOpenHelper {
         return result;
     }
 
-    List<Song> library() {
+    List<Song> library() { return audio(false); }
+    List<Song> recent() { return audio(true); }
+
+    private List<Song> audio(boolean recent) {
         List<Song> result = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT video,title,artist,file FROM audio ORDER BY added DESC", null)) {
+                "SELECT video,title,artist,file FROM audio ORDER BY added DESC, rowid DESC" + (recent ? " LIMIT 5" : ""), null)) {
             while (c.moveToNext()) result.add(new Song("", c.getString(0), c.getString(1), c.getString(2),
                     0, c.getString(0), "saved", 0, 0, true, c.getString(3)));
         }

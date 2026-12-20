@@ -43,9 +43,12 @@ public class AppFlowTest {
         try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
             var app = controller.get();
             View root = app.getWindow().getDecorView();
-            assertNotNull(find(root, "Your collection starts here"));
+            assertNotNull(find(root, "No playlists yet"));
+            for (String tab : new String[]{"Discover", "Library", "Activity", "Settings"}) {
+                assertEquals(android.view.Gravity.CENTER_HORIZONTAL, find(root, tab).getGravity() & android.view.Gravity.HORIZONTAL_GRAVITY_MASK);
+            }
             ((View) find(root, "Library").getParent()).performClick();
-            assertNotNull(find(root, "A little quiet in here"));
+            assertNotNull(find(root, "No saved songs"));
             ((View) find(root, "Activity").getParent()).performClick();
             assertNotNull(find(root, "No events yet"));
             ((View) find(root, "Settings").getParent()).performClick();
