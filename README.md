@@ -22,7 +22,7 @@ These are the product goals. Provider support and playback reliability are still
 | YouTube and YouTube Music | Public playlist links, audio extraction through NewPipe Extractor, and a local download pipeline are implemented. Stream availability and real-device reliability need ongoing testing. | Improve reliability, music browsing, search, and playlist synchronization. |
 | Spotify | Public playlists owned by or shared with the signed-in user can supply track metadata through configured Spotify OAuth. This metadata is used to look for matching audio on YouTube. | Improve account setup and playlist matching. Evaluate additional library support, including Liked Songs. |
 | SoundCloud | Planned. | Evaluate a source integration for browsing, playlists, and supported playback. |
-| Player interface | Terminal-style library and sync screens are implemented. A glassmorphism mini-player and expanded Now Playing sheet are available in a draft pull request. | Integrate the player design and refine the listening experience. |
+| Player interface | Terminal-style library and sync screens are implemented. A glassmorphism mini-player and expanded Now Playing sheet are integrated. | Refine the listening experience. |
 | Offline library | Local audio indexing, playback, download progress, and retry handling are implemented. | Continue testing interrupted transfers, automatic refresh, and background behavior. |
 
 Spotify metadata integration and playback of Spotify audio involve different capabilities. The current prototype does not provide native Spotify audio downloads.
